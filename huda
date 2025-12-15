@@ -1,0 +1,251 @@
+mkdir crypto-repo
+cd crypto-repo
+
+git init
+git branch -M main
+
+echo "# Cryptography Algorithms Repo" > README.md
+git add README.md
+git commit -m "Initial commit with README"
+
+
+# Caesar Cipher
+git checkout -b caesar
+cat > caesar.py << 'EOF'
+import string
+
+ALPHABET = string.ascii_uppercase
+
+def caesar_encrypt(text, key):
+    result = ""
+    for ch in text.upper():
+        if ch in ALPHABET:
+            i = ALPHABET.index(ch)
+            result += ALPHABET[(i + key) % len(ALPHABET)]
+        else:
+            result += ch
+    return result
+
+def caesar_decrypt(cipher, key):
+    return caesar_encrypt(cipher, -key)
+
+def caesar_bruteforce(cipher):
+    return [(k, caesar_decrypt(cipher, k)) for k in range(len(ALPHABET))]
+EOF
+git add caesar.py
+git commit -m "Add Caesar cipher implementation"
+
+
+# Vigenere Cipher
+git checkout main
+git checkout -b vigenere
+cat > vigenere.py << 'EOF'
+import string
+ALPHABET = string.ascii_uppercase
+N = len(ALPHABET)
+
+def vigenere_encrypt(text, key):
+    text, key = text.upper(), key.upper()
+    result = []
+    for i, ch in enumerate(text):
+        if ch in ALPHABET:
+            t = ALPHABET.index(ch)
+            k = ALPHABET.index(key[i % len(key)])
+            result.append(ALPHABET[(t + k) % N])
+        else:
+            result.append(ch)
+    return ''.join(result)
+
+def vigenere_decrypt(cipher, key):
+    cipher, key = cipher.upper(), key.upper()
+    result = []
+    for i, ch in enumerate(cipher):
+        if ch in ALPHABET:
+            c = ALPHABET.index(ch)
+            k = ALPHABET.index(key[i % len(key)])
+            result.append(ALPHABET[(c - k) % N])
+        else:
+            result.append(ch)
+    return ''.join(result)
+EOF
+git add vigenere.py
+git commit -m "Add Vigenere cipher implementation"
+
+
+# AutoKey Cipher
+git checkout main
+git checkout -b autokey
+cat > autokey.py << 'EOF'
+import string
+ALPHABET = string.ascii_uppercase
+N = len(ALPHABET)
+
+def autokey_encrypt(text, key):
+    text, key = text.upper(), key.upper()
+    extended_key = (key + text)[:len(text)]
+    result = []
+    for i, ch in enumerate(text):
+        if ch in ALPHABET:
+            t = ALPHABET.index(ch)
+            k = ALPHABET.index(extended_key[i])
+            result.append(ALPHABET[(t + k) % N])
+        else:
+            result.append(ch)
+    return ''.join(result)
+
+def autokey_decrypt(cipher, key):
+    cipher, key = cipher.upper(), key.upper()
+    result = []
+    extended_key = key
+    for i, ch in enumerate(cipher):
+        if ch in ALPHABET:
+            c = ALPHABET.index(ch)
+            k = ALPHABET.index(extended_key[i])
+            p = ALPHABET[(c - k) % N]
+            result.append(p)
+            extended_key += p
+        else:
+            result.append(ch)
+            extended_key += ch
+    return ''.join(result)
+EOF
+git add autokey.py
+git commit -m "Add AutoKey cipher implementation"
+
+
+# Playfair Cipher (matrix + preprocess)
+git checkout main
+git checkout -b playfair
+cat > playfair.py << 'EOF'
+import string
+
+def generate_playfair_matrix(key):
+    key = key.upper().replace("J", "I")
+    alphabet = string.ascii_uppercase.replace("J", "")
+    matrix_key = ""
+    for ch in key + alphabet:
+        if ch not in matrix_key:
+            matrix_key += ch
+    matrix = [list(matrix_key[i:i+5]) for i in range(0, 25, 5)]
+    return matrix
+
+def preprocess_playfair_text(text):
+    text = text.upper().replace("J", "I").replace(" ", "")
+    result = []
+    i = 0
+    while i < len(text):
+        a = text[i]
+        b = text[i+1] if i+1 < len(text) else "X"
+        if a == b:
+            result.append(a + "X")
+            i += 1
+        else:
+            result.append(a + b)
+            i += 2
+    return result
+EOF
+git add playfair.py
+git commit -m "Add Playfair cipher matrix and preprocessing"
+
+# ADFGVX Cipher (matrix + encryption)
+git checkout main
+git checkout -b adfgvx
+cat > adfgvx.py << 'EOF'
+import string
+symbols = "ADFGVX"
+
+def generate_adfgvx_matrix(key):
+    alphabet = string.ascii_uppercase + string.digits
+    matrix_key = ""
+    for ch in key.upper() + alphabet:
+        if ch not in matrix_key:
+            matrix_key += ch
+    matrix = [list(matrix_key[i:i+6]) for i in range(0, 36, 6)]
+    return matrix
+
+def adfgvx_encrypt(text, matrix):
+    text = text.upper().replace(" ", "")
+    result = ""
+    for ch in text:
+        for i in range(6):
+            for j in range(6):
+                if matrix[i][j] == ch:
+                    result += symbols[i] + symbols[j]
+    return result
+EOF
+git add adfgvx.py
+git commit -m "Add ADFGVX cipher matrix and encryption"
+
+
+# RC4 Cipher + tests
+git checkout main
+git checkout -b rc4
+cat > rc4.py << 'EOF'
+def rc4_key_stream(key, n=256, length=256):
+    key = [ord(c) for c in key]
+    S = list(range(n))
+    j = 0
+    for i in range(n):
+        j = (j + S[i] + key[i % len(key)]) % n
+        S[i], S[j] = S[j], S[i]
+    i = j = 0
+    stream = []
+    for _ in range(length):
+        i = (i + 1) % n
+        j = (j + S[i]) % n
+        S[i], S[j] = S[j], S[i]
+        K = S[(S[i] + S[j]) % n]
+        stream.append(K)
+    return stream
+
+def binary_derivative_test(stream):
+    bits = ''.join(f"{x:08b}" for x in stream)
+    derivative = [int(bits[i]) ^ int(bits[i+1]) for i in range(len(bits)-1)]
+    ones = sum(derivative)
+    zeros = len(derivative) - ones
+    return {"length": len(derivative), "zeros": zeros, "ones": ones}
+
+def runs_test(stream):
+    bits = ''.join(f"{x:08b}" for x in stream)
+    runs = 1
+    for i in range(1, len(bits)):
+        if bits[i] != bits[i-1]:
+            runs += 1
+    return {"length": len(bits), "runs": runs}
+EOF
+git add rc4.py
+git commit -m "Add RC4 cipher and randomness tests"
+
+
+# DES Subkeys (without compression boxes)
+git checkout main
+git checkout -b des
+cat > des.py << 'EOF'
+SHIFT_SCHEDULE = [1,1,2,2,2,2,2,2,1,2,2,2,2,2,2,1]
+
+def left_shift(bits, n):
+    return bits[n:] + bits[:n]
+
+def generate_subkeys(key64):
+    key56 = ''.join(key64[i:i+7] for i in range(0,64,8))
+    C, D = key56[:28], key56[28:]
+    subkeys = []
+    for shift in SHIFT_SCHEDULE:
+        C = left_shift(C, shift)
+        D = left_shift(D, shift)
+        subkeys.append(C+D)
+    return subkeys
+EOF
+git add des.py
+git commit -m "Add DES subkey generation without compression boxes"
+
+git remote add origin https://github.com//crypto-repo.git
+git push -u origin main
+
+git push origin caesar
+git push origin vigenere
+git push origin autokey
+git push origin playfair
+git push origin adfgvx
+git push origin rc4
+git push origin des
