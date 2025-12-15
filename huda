@@ -239,7 +239,7 @@ EOF
 git add des.py
 git commit -m "Add DES subkey generation without compression boxes"
 
-git remote add origin https://github.com//crypto-repo.git
+git remote add origin https://github.com/hudajbaily/crypto-repo.git
 git push -u origin main
 
 git push origin caesar
